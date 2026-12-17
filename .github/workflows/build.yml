@@ -11,6 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .buildozer_global
+            .buildozer-global
+            .buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec') }}
+
       - name: Build with buildozer
         uses: ArtemSBulgakov/buildozer-action@v1
         id: buildozer
