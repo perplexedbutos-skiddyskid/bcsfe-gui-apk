@@ -29,9 +29,7 @@ android.permissions = INTERNET,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE
 # scoped storage rules on newer targets -- untested in this build.
 android.api = 33
 android.minapi = 24
-android.archs = arm64-v8a
-android.accept_sdk_license = True
-android.skip_update = True
+android.archs = arm64-v8a,armeabi-v7a
 
 [buildozer]
 log_level = 2

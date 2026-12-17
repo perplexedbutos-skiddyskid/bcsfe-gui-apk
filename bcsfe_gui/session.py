@@ -86,6 +86,10 @@ def load_from_path(path_str: str, country_code=None):
             tb,
         ) from e
 
+    # bcsfe caches these per region/version; don't reuse them for another save.
+    core.core_data.game_data_getter = None
+    core.core_data.chara_drop = None
+
     session = SaveSession()
     session.save_file = save_file
     session.loaded_path = p
@@ -181,16 +185,41 @@ def list_cat_rows(session: SaveSession) -> list[CatRow]:
     return rows
 
 
+_chara_drop_lock = threading.Lock()
+
+
+def load_chara_drop(session: SaveSession) -> bool:
+    """Fetches the drop table that Cat.unlock() needs. May hit the network,
+    so call from a background thread. False means unlocks will not set the
+    matching stage-drop flags."""
+    from bcsfe import core
+
+    with _chara_drop_lock:
+        try:
+            drop = core.core_data.get_chara_drop(session.save_file)
+        except Exception:
+            traceback.print_exc()
+            return False
+        return drop.drops is not None
+
+
 def set_cat_unlocked(session: SaveSession, cat_id: int, unlocked: bool) -> None:
     cats = session.save_file.cats
     cat = cats.get_cat_by_id(cat_id)
     if cat is None:
         raise SessionError(f"No cat with id {cat_id} in this save.")
-    if unlocked:
-        cat.unlock(session.save_file)  # matches bcsfe's own Cat.unlock(), handles
-        # chara_drop + equip-menu side effects the same way the TUI does.
-    else:
-        cat.remove(reset=False)
+    before = (cat.unlocked, cat.gatya_seen)
+    try:
+        if unlocked:
+            cat.unlock(session.save_file)  # matches bcsfe's own Cat.unlock(), handles
+            # chara_drop + equip-menu side effects the same way the TUI does.
+        else:
+            cat.remove(reset=False)
+    except Exception as e:
+        cat.unlocked, cat.gatya_seen = before
+        raise SessionError(
+            f"Could not change cat {cat_id}: {e}", traceback.format_exc()
+        ) from e
     session.dirty = True
 
 

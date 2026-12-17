@@ -604,8 +604,31 @@ class CatsScreen(Screen):
     PAGE_SIZE = 50
 
     def refresh(self):
+        app = App.get_running_app()
+        sess = app.session
         self.page = 0
-        self._reload_rows()
+        self.all_rows = []
+        self.row_widgets = []
+        self.ids.cats_grid.clear_widgets()
+        self.page_text = "Loading drop data..."
+
+        def work():
+            ok = session.load_chara_drop(sess)
+
+            def done(dt):
+                if app.session is not sess:
+                    return
+                self._reload_rows()
+                if not ok:
+                    show_popup(
+                        "Drop data unavailable",
+                        "Could not load the game's drop table. You can still unlock "
+                        "cats, but their stage-drop flags will not be set.",
+                    )
+
+            Clock.schedule_once(done)
+
+        session.run_in_background(work)
 
     def _reload_rows(self):
         app = App.get_running_app()

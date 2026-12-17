@@ -11,9 +11,26 @@ LoadingScreen.start_init() runs, after the Kivy app (and App.user_data_dir)
 actually exists.
 """
 
-from kivy.app import App
+import traceback
 
-from bcsfe_gui.ui import build_screen_manager
+from kivy.app import App
+from kivy.base import ExceptionHandler, ExceptionManager
+from kivy.logger import Logger
+
+from bcsfe_gui.ui import build_screen_manager, show_popup
+
+
+class ShowError(ExceptionHandler):
+    """Shows an uncaught UI error instead of closing the app."""
+
+    def handle_exception(self, inst):
+        tb = "".join(traceback.format_exception(type(inst), inst, inst.__traceback__))
+        Logger.error(tb)
+        show_popup("Unexpected error", f"{type(inst).__name__}: {inst}", tb)
+        return ExceptionManager.PASS
+
+
+ExceptionManager.add_handler(ShowError())
 
 
 class BCSFEApp(App):

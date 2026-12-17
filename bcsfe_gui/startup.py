@@ -78,5 +78,11 @@ def initialize_bcsfe(app_data_dir: str) -> None:
             version_path.write(core.Data(__version__))
 
         core.core_data.init_data()
+
+        # No console on Android: any bcsfe y/n prompt (e.g. "use alternative
+        # game data repo?") would call input() and raise EOFError. Answer no.
+        from bcsfe.cli import dialog_creator
+
+        dialog_creator.yes_no_key = lambda *args, **kwargs: False
     except Exception as e:  # noqa: BLE001 - we want to surface this to the UI
         raise StartupError(str(e), traceback.format_exc()) from e
