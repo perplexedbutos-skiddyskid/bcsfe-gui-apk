@@ -43,6 +43,20 @@ jobs:
           key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: buildozer-${{ runner.os }}-
 
+      - name: Pre-install Android SDK pieces (works around buildozer picking a non-installable build-tools rc)
+        run: |
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          if [ ! -x "$SDK/tools/bin/sdkmanager" ]; then
+            mkdir -p "$SDK"
+            curl -fsSL -o "$SDK/cmdtools.zip" \
+              https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip
+            unzip -q "$SDK/cmdtools.zip" -d "$SDK"
+          fi
+          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null || true
+          "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" \
+            "platform-tools" "build-tools;34.0.0" "platforms;android-33"
+          test -x "$SDK/build-tools/34.0.0/aidl"
+
       - name: Build debug APK
         run: buildozer -v android debug
 
