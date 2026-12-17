@@ -34,14 +34,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install buildozer "cython<3"
 
-      - name: Cache buildozer downloads (SDK/NDK/p4a)
-        uses: actions/cache@v4
+      - name: Restore buildozer cache (SDK/NDK/p4a)
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
-          restore-keys: buildozer-${{ runner.os }}-
+          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}-${{ github.run_id }}
+          restore-keys: |
+            buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}-
+            buildozer-${{ runner.os }}-
 
       - name: Pre-install Android SDK pieces (works around buildozer picking a non-installable build-tools rc)
         run: |
@@ -58,7 +60,31 @@ jobs:
           test -x "$SDK/build-tools/34.0.0/aidl"
 
       - name: Build debug APK
-        run: buildozer -v android debug
+        run: buildozer -v android debug 2>&1 | tee build.log
+
+      - name: Save buildozer cache (even if the build failed)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}-${{ github.run_id }}
+
+      - name: Show the real error
+        if: failure()
+        run: |
+          grep -n -m1 -E "Traceback|Command failed|BUILD FAILED|FAILURE:|error:" build.log || true
+          echo "=========== last 120 lines ==========="
+          tail -n 120 build.log
+
+      - name: Upload full build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
